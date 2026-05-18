@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Playwright Python Test Framework
 
 Quick scaffold for running Playwright tests with Python (sync API) using pytest.
@@ -63,3 +64,7 @@ Structure
 - `tests/` – test files
 - `pages/` – page objects (page object pattern)
 - `conftest.py` – pytest fixtures (Playwright setup)
+=======
+# Cybage-Smartpal-QA
+QA Repository to perform automation
+>>>>>>> 14f4097d3520f1a192a067dbaeab0c455704028c

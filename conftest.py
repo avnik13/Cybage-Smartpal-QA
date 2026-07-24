@@ -27,8 +27,8 @@ def playwright_instance():
 # Environment configuration (can be overridden with environment variables)
 QA_URL = os.getenv("QA_URL", "https://qa-smartpal.cybage.com")
 PROD_URL = os.getenv("PROD_URL", "https://smartpal.cybage.com")
-QA_USER = os.getenv("QA_USER", "rsingh")
-QA_PASSWORD = os.getenv("QA_PASSWORD", "ArgoPilot@2026")
+QA_USER = os.getenv("QA_USER", "avnik@cybage.com")
+QA_PASSWORD = os.getenv("QA_PASSWORD", "Cybage@202607")
 
 
 @pytest.fixture(scope="session")

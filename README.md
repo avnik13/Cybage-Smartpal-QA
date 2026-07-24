@@ -26,8 +26,8 @@ Example `.env` contents:
 
 ```
 QA_URL=https://qa-smartpal.cybage.com
-QA_USER=rsingh
-QA_PASSWORD=ArgoPilot@2026
+QA_USER=avnik
+QA_PASSWORD=Cybage@202603
 ```
 
 You can also configure a production URL and choose which environment to run against using the `--env` pytest option.

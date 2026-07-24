@@ -12,35 +12,52 @@ class LoginPage(BasePage):
         self.page.goto(url)
         self.page.wait_for_selector(self.SIGN_IN_BUTTON, timeout=10000)
         self.page.click(self.SIGN_IN_BUTTON)
+        # FIX 2: Wait for page stabilization after click
+        self.page.wait_for_load_state("networkidle", timeout=10000)
 
         # Try to fill Microsoft-style login (email -> password)
         try:
-            # email/login field
+            # email/login field - FIX 1: Use wait_for_selector with proper error handling
             email_selectors = ["input#i0116", "input[name='loginfmt']", "input[type='email']"]
             email_to_use = username if "@" in username else f"{username}@cybage.com"
             for sel in email_selectors:
-                el = self.page.query_selector(sel)
-                if el:
-                    el.fill(email_to_use)
-                    self.page.keyboard.press("Enter")
-                    break
+                try:
+                    el = self.page.wait_for_selector(sel, timeout=3000)
+                    if el:
+                        el.fill(email_to_use)
+                        self.page.keyboard.press("Enter")
+                        break
+                except PlaywrightTimeoutError:
+                    continue
+                except Exception as e:
+                    print(f"Email selector {sel} failed: {e}, trying next selector")
+                    continue
 
-            # password field
+            # password field - FIX 4: Increase timeout and use wait_for_selector
             pwd_selectors = ["input#i0118", "input[name='passwd']", "input[type='password']"]
-            self.page.wait_for_selector(
-                ",".join(pwd_selectors), timeout=10000
-            )
+            try:
+                self.page.wait_for_selector(
+                    ",".join(pwd_selectors), timeout=15000
+                )
+            except PlaywrightTimeoutError:
+                pass
             for sel in pwd_selectors:
-                el = self.page.query_selector(sel)
-                if el:
-                    el.fill(password)
-                    self.page.keyboard.press("Enter")
-                    break
+                try:
+                    el = self.page.wait_for_selector(sel, timeout=3000)
+                    if el:
+                        el.fill(password)
+                        self.page.keyboard.press("Enter")
+                        break
+                except (PlaywrightTimeoutError, Exception):
+                    continue
 
-            # Dismiss 'Stay signed in' if present
-            stay_btn = self.page.query_selector("input#idSIButton9, button#idSIButton9")
-            if stay_btn:
-                stay_btn.click()
+            # Dismiss 'Stay signed in' if present - FIX 1: Use wait_for_selector with error handling
+            try:
+                stay_btn = self.page.wait_for_selector("input#idSIButton9, button#idSIButton9", timeout=3000)
+                if stay_btn:
+                    stay_btn.click()
+            except (PlaywrightTimeoutError, Exception):
+                pass
         except PlaywrightTimeoutError:
             # Could be a different SSO flow; continue and wait for post-login
             pass
@@ -75,49 +92,63 @@ class LoginPage(BasePage):
                 print("Failed saving HTML artifact:", e)
 
         # Additional SAML-specific handling: some flows POST to Microsoft SAML endpoint first
-        current = self.page.url
-        if "login.microsoftonline.com" in current and "SAMLRequest" in current:
-            # Ensure username is provided on this SAML entry page
-            saml_email_selectors = ["input#i0116", "input[name='loginfmt']", "input[type='email']", "input[name='username']"]
-            # use full cybage email if plain username provided
-            saml_email = username if "@" in username else f"{username}@cybage.com"
-            for sel in saml_email_selectors:
-                try:
-                    el = self.page.wait_for_selector(sel, timeout=3000)
-                    if el:
-                        el.fill(saml_email)
-                        self.page.keyboard.press("Enter")
-                        break
-                except PlaywrightTimeoutError:
-                    continue
+        # FIX 3: Use wait_for_function for URL detection
+        try:
+            self.page.wait_for_function("() => location.href.includes('login.microsoftonline.com') && location.href.includes('SAMLRequest')", timeout=5000)
+            current = self.page.url
+            if "login.microsoftonline.com" in current and "SAMLRequest" in current:
+                # Ensure username is provided on this SAML entry page
+                saml_email_selectors = ["input#i0116", "input[name='loginfmt']", "input[type='email']", "input[name='username']"]
+                # use full cybage email if plain username provided
+                saml_email = username if "@" in username else f"{username}@cybage.com"
+                for sel in saml_email_selectors:
+                    try:
+                        el = self.page.wait_for_selector(sel, timeout=3000)
+                        if el:
+                            el.fill(saml_email)
+                            self.page.keyboard.press("Enter")
+                            break
+                    except PlaywrightTimeoutError:
+                        continue
+        except (PlaywrightTimeoutError, Exception):
+            pass
 
         # Handle ADFS (cybsso) credential page which appears after SAML redirect
         # wait for possible redirect to cybsso ADFS and fill username/password there
         try:
             # wait for ADFS redirect (allow more time)
             self.page.wait_for_function("() => location.href.includes('cybsso.cybage.com/adfs')", timeout=15000)
-            # Fill ADFS fields
+            # Fill ADFS fields - FIX 1: Use wait_for_selector with proper error handling
             adfs_user_selectors = ["input[name='username']", "input[name='UserName']", "input[id='userName']", "input[id='UserName']", "input[type='email']", "input[type='text']"]
             adfs_pass_selectors = ["input[name='password']", "input[id='Password']", "input[type='password']"]
             filled_user = False
             for sel in adfs_user_selectors:
-                el = self.page.query_selector(sel)
-                if el:
-                    el.fill(username + "@cybage.com" if "@" not in username else username)
-                    filled_user = True
-                    break
+                try:
+                    el = self.page.wait_for_selector(sel, timeout=3000)
+                    if el:
+                        el.fill(username + "@cybage.com" if "@" not in username else username)
+                        filled_user = True
+                        break
+                except (PlaywrightTimeoutError, Exception):
+                    continue
             pwd_el = None
             for sel in adfs_pass_selectors:
-                el = self.page.query_selector(sel)
-                if el:
-                    el.fill(password)
-                    pwd_el = el
-                    break
+                try:
+                    el = self.page.wait_for_selector(sel, timeout=3000)
+                    if el:
+                        el.fill(password)
+                        pwd_el = el
+                        break
+                except (PlaywrightTimeoutError, Exception):
+                    continue
             # submit if possible; prefer clicking submit button, else press Enter on password field
-            submit_btn = self.page.query_selector("button[type='submit'], input[type='submit'], button#submit, button[name='btnSubmit'], input#submit")
-            if submit_btn:
-                submit_btn.click()
-            elif pwd_el:
+            try:
+                submit_btn = self.page.wait_for_selector("button[type='submit'], input[type='submit'], button#submit, button[name='btnSubmit'], input#submit", timeout=3000)
+                if submit_btn:
+                    submit_btn.click()
+            except (PlaywrightTimeoutError, Exception):
+                pass
+            if pwd_el:
                 try:
                     pwd_el.press("Enter")
                 except Exception:
